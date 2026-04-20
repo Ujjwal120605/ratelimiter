@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rate Limiter Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.3/chart.umd.min.js" defer></script>
+  <style>
+    :root {
+      --bg-page: #fafafa;
+      --bg-card: #ffffff;
+      --ink-strong: #0a0a0a;
+      --ink-mid: #737373;
+      --border-light: #e5e5e5;
+      --border-dark: #262626;
+      --green: #22c55e;
+      --red: #ef4444;
+      --header-h: 48px;
+      --footer-h: 40px;
+      --space-8: 8px;
+      --space-16: 16px;
+      --space-24: 24px;
+      --space-32: 32px;
+      --space-48: 48px;
+      --space-64: 64px;
+      --radius-pill: 100px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: "Inter", sans-serif;
+      background: var(--bg-page);
+      color: var(--ink-strong);
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .label-caps {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      font-weight: 500;
+      color: var(--ink-mid);
+      text-transform: uppercase;
+    }
+
+    .header {
+      height: var(--header-h);
+      background: var(--ink-strong);
+      color: #fafafa;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      padding: 0 var(--space-32);
+      border-bottom: 1px solid var(--border-dark);
+    }
+
+    .wordmark {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+    }
+
+    .subtitle {
+      justify-self: center;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--ink-mid);
+      white-space: nowrap;
+    }
+
+    .header-right {
+      justify-self: end;
+      display: flex;
+      align-items: center;
+      gap: var(--space-16);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+    }
+
+    .status-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-8);
+      font-weight: 500;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: var(--radius-pill);
+      background: var(--red);
+      border: 1px solid var(--red);
+    }
+
+    .status-live .status-dot {
+      background: var(--green);
+      border-color: var(--green);
+    }
+
+    .status-live .status-text {
+      color: var(--green);
+    }
+
+    .status-offline .status-text {
+      color: var(--red);
+    }
+
+    .clock {
+      color: #fafafa;
+      min-width: 72px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dashboard {
+      width: 100%;
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: var(--space-32);
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: var(--space-24);
+      align-content: start;
+    }
+
+    .stats-row,
+    .charts-row,
+    .tester-panel {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: var(--space-24);
+    }
+
+    .stat-card {
+      grid-column: span 3;
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      padding: var(--space-24);
+      min-height: 184px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--space-16);
+    }
+
+    .stat-value {
+      font-size: 48px;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      color: var(--ink-strong);
+      font-variant-numeric: tabular-nums;
+      word-break: break-word;
+    }
+
+    .stat-delta {
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      min-height: 16px;
+      color: var(--ink-mid);
+    }
+
+    .stat-delta.up {
+      color: var(--ink-strong);
+    }
+
+    .stat-delta.down,
+    .stat-delta.stable {
+      color: var(--ink-mid);
+    }
+
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      padding: var(--space-24);
+      min-height: 320px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-16);
+    }
+
+    .chart-card-left {
+      grid-column: span 7;
+    }
+
+    .chart-card-right {
+      grid-column: span 5;
+    }
+
+    .chart-title {
+      margin: 0;
+    }
+
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      gap: var(--space-16);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-mid);
+      font-weight: 500;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-8);
+    }
+
+    .legend-line {
+      width: 20px;
+      height: 1px;
+      background: var(--ink-strong);
+    }
+
+    .legend-line.red {
+      background: var(--red);
+    }
+
+    .chart-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 224px;
+    }
+
+    .tester-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      padding: var(--space-24);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-16);
+    }
+
+    .tester-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-8);
+      flex-wrap: wrap;
+    }
+
+    .input,
+    .select {
+      height: 40px;
+      border: 1px solid var(--border-light);
+      background: #ffffff;
+      color: var(--ink-strong);
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: 400;
+      font-family: "Inter", sans-serif;
+      outline: none;
+    }
+
+    .input {
+      width: 240px;
+    }
+
+    .select {
+      width: 140px;
+    }
+
+    .input:focus,
+    .select:focus {
+      border-color: var(--ink-strong);
+    }
+
+    .btn {
+      height: 40px;
+      padding: 0 24px;
+      border: none;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      font-family: "Inter", sans-serif;
+    }
+
+    .btn-primary {
+      background: var(--ink-strong);
+      color: #fafafa;
+    }
+
+    .btn-primary:hover:enabled {
+      background: var(--border-dark);
+    }
+
+    .btn-secondary {
+      background: #ffffff;
+      color: var(--ink-strong);
+      border: 1px solid var(--ink-strong);
+    }
+
+    .btn-secondary:hover:enabled {
+      background: #f5f5f5;
+    }
+
+    .btn:disabled {
+      background: var(--ink-mid);
+      color: #fafafa;
+      border-color: var(--ink-mid);
+      cursor: not-allowed;
+    }
+
+    .log-panel {
+      height: 200px;
+      overflow-y: auto;
+      border: 1px solid var(--border-light);
+      background: var(--bg-page);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      padding: 12px 16px;
+      white-space: pre-wrap;
+    }
+
+    .log-entry {
+      margin: 0;
+      color: var(--ink-strong);
+    }
+
+    .log-allowed {
+      color: var(--green);
+      font-weight: 500;
+    }
+
+    .log-blocked,
+    .log-error {
+      color: var(--red);
+      font-weight: 500;
+    }
+
+    .footer {
+      height: var(--footer-h);
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 var(--space-32);
+      font-size: 11px;
+      color: var(--ink-mid);
+      letter-spacing: 0.04em;
+      background: var(--bg-page);
+    }
+
+    @media (max-width: 1200px) {
+      .stat-card {
+        grid-column: span 6;
+      }
+      .chart-card-left,
+      .chart-card-right {
+        grid-column: span 12;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .header {
+        grid-template-columns: 1fr;
+        height: auto;
+        gap: var(--space-8);
+        padding: var(--space-16) var(--space-24);
+      }
+      .subtitle,
+      .header-right {
+        justify-self: start;
+      }
+      .dashboard {
+        padding: var(--space-24);
+      }
+      .stat-card {
+        grid-column: span 12;
+      }
+      .input {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="wordmark">RATELIMITER</div>
+    <div class="subtitle">API Gateway · Traffic Analytics</div>
+    <div class="header-right">
+      <div id="connectionStatus" class="status-wrap status-offline">
+        <span class="status-dot"></span>
+        <span class="status-text">DISCONNECTED</span>
+      </div>
+      <div id="clock" class="clock">00:00:00</div>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <section class="stats-row">
+      <article class="stat-card">
+        <div class="label-caps">Total Requests</div>
+        <div id="totalRequestsValue" class="stat-value">0</div>
+        <div id="totalRequestsDelta" class="stat-delta stable">— stable</div>
+      </article>
+      <article class="stat-card">
+        <div class="label-caps">Blocked</div>
+        <div id="blockedRequestsValue" class="stat-value">0</div>
+        <div id="blockedRequestsDelta" class="stat-delta stable">— stable</div>
+      </article>
+      <article class="stat-card">
+        <div class="label-caps">Block Rate</div>
+        <div id="blockRateValue" class="stat-value">0.0%</div>
+        <div id="blockRateDelta" class="stat-delta stable">— stable</div>
+      </article>
+      <article class="stat-card">
+        <div class="label-caps">Latency P99</div>
+        <div id="latencyP99Value" class="stat-value">0.00 ms</div>
+        <div id="latencyP99Delta" class="stat-delta stable">— stable</div>
+      </article>
+    </section>
+
+    <section class="charts-row">
+      <article class="chart-card chart-card-left">
+        <h2 class="label-caps chart-title">Request Volume</h2>
+        <div class="chart-legend">
+          <span class="legend-item"><span class="legend-line"></span>Total</span>
+          <span class="legend-item"><span class="legend-line red"></span>Blocked</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="requestVolumeChart" aria-label="Request Volume Chart"></canvas>
+        </div>
+      </article>
+      <article class="chart-card chart-card-right">
+        <h2 class="label-caps chart-title">P99 Latency (ms)</h2>
+        <div class="chart-wrap">
+          <canvas id="latencyChart" aria-label="Latency Chart"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <section class="tester-panel">
+      <div class="label-caps">Request Tester</div>
+      <div class="tester-row">
+        <input id="subjectInput" class="input" type="text" placeholder="subject_key (e.g. user_abc)">
+        <select id="tierSelect" class="select">
+          <option value="free">free</option>
+          <option value="pro" selected>pro</option>
+          <option value="enterprise">enterprise</option>
+        </select>
+        <button id="fireButton" class="btn btn-primary" type="button">Fire Request</button>
+        <button id="burstButton" class="btn btn-secondary" type="button">Burst × 20</button>
+      </div>
+      <div id="responseLog" class="log-panel" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div>Real-Time Rate Limiter &amp; API Gateway — C++ · Redis · hiredis</div>
+    <div>Built with Crow · Chart.js · Vanilla JS</div>
+  </footer>
+
+  <script>
+    /*
+     * CORS: Crow backend must include these headers on all responses:
+     * Access-Control-Allow-Origin: *
+     * Access-Control-Allow-Methods: GET, POST, OPTIONS
+     * Access-Control-Allow-Headers: Content-Type
+     * Add a Crow middleware or per-route CORS headers in http_server.cpp
+     * before testing this dashboard.
+     */
+
+    const BACKEND_URL = "http://localhost:18080";
+    const BACKEND_FALLBACK_URLS = [
+      "http://127.0.0.1:18080",
+      "http://host.docker.internal:18080"
+    ];
+    const POLL_INTERVAL_MS = 1000;
+    const CHART_WINDOW = 60;
+    const MAX_LOG_ENTRIES = 100;
+    const BURST_COUNT = 20;
+    const BURST_DELAY_MS = 50;
+    const DEBUG = false;
+
+    const state = {
+      connected: false,
+      activeBackendUrl: BACKEND_URL,
+      lastMetrics: null,
+      chartLabels: [],
+      chartTotal: [],
+      chartBlocked: [],
+      chartP99: [],
+      logEntries: [],
+      prevTotal: 0,
+      prevBlocked: 0
+    };
+
+    const backendCandidates = [BACKEND_URL, ...BACKEND_FALLBACK_URLS];
+
+    const dom = {
+      connectionStatus: document.getElementById("connectionStatus"),
+      clock: document.getElementById("clock"),
+      totalRequestsValue: document.getElementById("totalRequestsValue"),
+      blockedRequestsValue: document.getElementById("blockedRequestsValue"),
+      blockRateValue: document.getElementById("blockRateValue"),
+      latencyP99Value: document.getElementById("latencyP99Value"),
+      totalRequestsDelta: document.getElementById("totalRequestsDelta"),
+      blockedRequestsDelta: document.getElementById("blockedRequestsDelta"),
+      blockRateDelta: document.getElementById("blockRateDelta"),
+      latencyP99Delta: document.getElementById("latencyP99Delta"),
+      subjectInput: document.getElementById("subjectInput"),
+      tierSelect: document.getElementById("tierSelect"),
+      fireButton: document.getElementById("fireButton"),
+      burstButton: document.getElementById("burstButton"),
+      responseLog: document.getElementById("responseLog"),
+      requestVolumeChartCanvas: document.getElementById("requestVolumeChart"),
+      latencyChartCanvas: document.getElementById("latencyChart")
+    };
+
+    let requestVolumeChart = null;
+    let latencyChart = null;
+
+    function formatNumber(n) {
+      return new Intl.NumberFormat("en-US").format(n);
+    }
+
+    function formatTime(date = new Date()) {
+      const hh = String(date.getHours()).padStart(2, "0");
+      const mm = String(date.getMinutes()).padStart(2, "0");
+      const ss = String(date.getSeconds()).padStart(2, "0");
+      return `${hh}:${mm}:${ss}`;
+    }
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    function roundTo(value, digits) {
+      const factor = 10 ** digits;
+      return Math.round(value * factor) / factor;
+    }
+
+    function setConnectionStatus(connected) {
+      state.connected = connected;
+      dom.connectionStatus.classList.toggle("status-live", connected);
+      dom.connectionStatus.classList.toggle("status-offline", !connected);
+      dom.connectionStatus.querySelector(".status-text").textContent = connected ? "LIVE" : "DISCONNECTED";
+    }
+
+    function updateClock() {
+      dom.clock.textContent = formatTime();
+    }
+
+    function updateDeltaElement(element, delta, formatter) {
+      element.classList.remove("up", "down", "stable");
+      if (delta > 0) {
+        element.classList.add("up");
+        element.textContent = `▲ +${formatter(delta)}`;
+      } else if (delta < 0) {
+        element.classList.add("down");
+        element.textContent = `▼ -${formatter(Math.abs(delta))}`;
+      } else {
+        element.classList.add("stable");
+        element.textContent = "— stable";
+      }
+    }
+
+    function updateStatCards(metrics, previousMetrics) {
+      dom.totalRequestsValue.textContent = formatNumber(metrics.total_requests);
+      dom.blockedRequestsValue.textContent = formatNumber(metrics.blocked_requests);
+      dom.blockRateValue.textContent = `${roundTo(metrics.block_rate_pct, 1).toFixed(1)}%`;
+      dom.latencyP99Value.textContent = `${roundTo(metrics.latency_p99_ms, 2).toFixed(2)} ms`;
+
+      const prev = previousMetrics || {
+        total_requests: 0,
+        blocked_requests: 0,
+        block_rate_pct: 0,
+        latency_p99_ms: 0
+      };
+
+      updateDeltaElement(
+        dom.totalRequestsDelta,
+        metrics.total_requests - prev.total_requests,
+        (value) => formatNumber(value)
+      );
+      updateDeltaElement(
+        dom.blockedRequestsDelta,
+        metrics.blocked_requests - prev.blocked_requests,
+        (value) => formatNumber(value)
+      );
+      updateDeltaElement(
+        dom.blockRateDelta,
+        metrics.block_rate_pct - prev.block_rate_pct,
+        (value) => `${roundTo(value, 1).toFixed(1)}`
+      );
+      updateDeltaElement(
+        dom.latencyP99Delta,
+        metrics.latency_p99_ms - prev.latency_p99_ms,
+        (value) => `${roundTo(value, 2).toFixed(2)}`
+      );
+    }
+
+    function pushChartData(label, totalDelta, blockedDelta, p99) {
+      state.chartLabels.push(label);
+      state.chartTotal.push(totalDelta);
+      state.chartBlocked.push(blockedDelta);
+      state.chartP99.push(p99);
+
+      if (state.chartLabels.length > CHART_WINDOW) {
+        state.chartLabels.shift();
+        state.chartTotal.shift();
+        state.chartBlocked.shift();
+        state.chartP99.shift();
+      }
+    }
+
+    function updateCharts() {
+      if (!requestVolumeChart || !latencyChart) {
+        return;
+      }
+      requestVolumeChart.data.labels = state.chartLabels;
+      requestVolumeChart.data.datasets[0].data = state.chartTotal;
+      requestVolumeChart.data.datasets[1].data = state.chartBlocked;
+      requestVolumeChart.update("none");
+
+      latencyChart.data.labels = state.chartLabels;
+      latencyChart.data.datasets[0].data = state.chartP99;
+      latencyChart.update("none");
+    }
+
+    function appendLogEntry(type, content) {
+      const timestamp = formatTime();
+      let entry = "";
+      if (type === "ALLOWED") {
+        entry = `[${timestamp}] ${content.replace("ALLOWED", '<span class="log-allowed">ALLOWED</span>')}`;
+      } else if (type === "BLOCKED") {
+        entry = `[${timestamp}] ${content.replace("BLOCKED", '<span class="log-blocked">BLOCKED</span>')}`;
+      } else {
+        entry = `[${timestamp}] ${content.replace("ERROR", '<span class="log-error">ERROR</span>')}`;
+      }
+
+      state.logEntries.push(entry);
+      if (state.logEntries.length > MAX_LOG_ENTRIES) {
+        state.logEntries.shift();
+      }
+      renderLog();
+    }
+
+    function renderLog() {
+      dom.responseLog.innerHTML = state.logEntries.map((line) => `<div class="log-entry">${line}</div>`).join("");
+      dom.responseLog.scrollTop = dom.responseLog.scrollHeight;
+    }
+
+    function setButtonsDisabled(disabled) {
+      dom.fireButton.disabled = disabled;
+      dom.burstButton.disabled = disabled;
+    }
+
+    async function fetchFromAnyBackend(path, options) {
+      const candidates = [state.activeBackendUrl, ...backendCandidates.filter((url) => url !== state.activeBackendUrl)];
+      let lastError = null;
+
+      for (const baseUrl of candidates) {
+        try {
+          const response = await fetch(`${baseUrl}${path}`, options);
+          if (!response.ok) {
+            throw new Error(`status ${response.status}`);
+          }
+          state.activeBackendUrl = baseUrl;
+          return response;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+
+      throw lastError || new Error("No backend reachable");
+    }
+
+    async function fetchMetrics() {
+      try {
+        const response = await fetchFromAnyBackend("/metrics", {
+          method: "GET"
+        });
+        const data = await response.json();
+
+        const totalDelta = data.total_requests - state.prevTotal;
+        const blockedDelta = data.blocked_requests - state.prevBlocked;
+        state.prevTotal = data.total_requests;
+        state.prevBlocked = data.blocked_requests;
+
+        pushChartData(formatTime(), totalDelta, blockedDelta, Number(data.latency_p99_ms) || 0);
+        updateStatCards(data, state.lastMetrics);
+        updateCharts();
+        state.lastMetrics = data;
+        setConnectionStatus(true);
+      } catch (error) {
+        setConnectionStatus(false);
+        if (DEBUG) {
+          void error;
+        }
+      }
+    }
+
+    async function fireRequest(subjectKey, tier, options = { toggleButtons: true }) {
+      const shouldToggle = options.toggleButtons === true;
+      if (shouldToggle) {
+        setButtonsDisabled(true);
+      }
+
+      try {
+        const response = await fetchFromAnyBackend("/check", {
+          method: "POST",
+          body: JSON.stringify({ subject_key: subjectKey, tier })
+        });
+        const payload = await response.json();
+
+        if (payload.error) {
+          appendLogEntry(
+            "ERROR",
+            `subject_key=${subjectKey} tier=${tier} → ERROR ${payload.error}${payload.detail ? ` (${payload.detail})` : ""}`
+          );
+          return;
+        }
+
+        if (payload.allowed === true) {
+          appendLogEntry(
+            "ALLOWED",
+            `subject_key=${subjectKey} tier=${tier} → ALLOWED tokens=${payload.tokens_remaining}`
+          );
+          return;
+        }
+
+        appendLogEntry(
+          "BLOCKED",
+          `subject_key=${subjectKey} tier=${tier} → BLOCKED retry=${payload.retry_after_seconds}s`
+        );
+      } catch (error) {
+        appendLogEntry("ERROR", `subject_key=${subjectKey} tier=${tier} → ERROR network failure`);
+        if (DEBUG) {
+          void error;
+        }
+      } finally {
+        if (shouldToggle) {
+          setButtonsDisabled(false);
+        }
+      }
+    }
+
+    async function fireBurst() {
+      const subjectKey = dom.subjectInput.value.trim() || "user_abc";
+      const tier = dom.tierSelect.value;
+      setButtonsDisabled(true);
+
+      try {
+        for (let i = 0; i < BURST_COUNT; i += 1) {
+          await sleep(BURST_DELAY_MS);
+          await fireRequest(subjectKey, tier, { toggleButtons: false });
+        }
+      } finally {
+        setButtonsDisabled(false);
+      }
+    }
+
+    function buildChartCommonScales() {
+      return {
+        x: {
+          grid: { color: "#f5f5f5" },
+          ticks: {
+            color: "#737373",
+            font: { family: "Inter", size: 11, weight: 400 },
+            maxRotation: 0,
+            autoSkip: true,
+            maxTicksLimit: 8
+          },
+          border: { color: "#e5e5e5" }
+        },
+        y: {
+          beginAtZero: true,
+          grid: { color: "#f5f5f5" },
+          ticks: {
+            color: "#737373",
+            font: { family: "Inter", size: 11, weight: 400 }
+          },
+          border: { color: "#e5e5e5" }
+        }
+      };
+    }
+
+    function initializeCharts() {
+      if (typeof Chart === "undefined") {
+        requestVolumeChart = { data: { labels: [], datasets: [{ data: [] }, { data: [] }] }, update: () => {} };
+        latencyChart = { data: { labels: [], datasets: [{ data: [] }] }, update: () => {} };
+        return;
+      }
+
+      const commonScales = buildChartCommonScales();
+
+      requestVolumeChart = new Chart(dom.requestVolumeChartCanvas, {
+        type: "line",
+        data: {
+          labels: [],
+          datasets: [
+            {
+              label: "Total",
+              data: [],
+              borderColor: "#0a0a0a",
+              borderWidth: 1.5,
+              pointRadius: 0,
+              tension: 0,
+              fill: false
+            },
+            {
+              label: "Blocked",
+              data: [],
+              borderColor: "#ef4444",
+              borderWidth: 1.5,
+              pointRadius: 0,
+              tension: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              titleFont: { family: "Inter", size: 11, weight: 500 },
+              bodyFont: { family: "Inter", size: 11, weight: 400 }
+            }
+          },
+          scales: commonScales
+        }
+      });
+
+      latencyChart = new Chart(dom.latencyChartCanvas, {
+        type: "line",
+        data: {
+          labels: [],
+          datasets: [
+            {
+              label: "P99 Latency",
+              data: [],
+              borderColor: "#0a0a0a",
+              borderWidth: 1.5,
+              pointRadius: 0,
+              tension: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              titleFont: { family: "Inter", size: 11, weight: 500 },
+              bodyFont: { family: "Inter", size: 11, weight: 400 }
+            }
+          },
+          scales: commonScales
+        }
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      initializeCharts();
+      updateClock();
+      setConnectionStatus(false);
+
+      dom.fireButton.addEventListener("click", async () => {
+        const subjectKey = dom.subjectInput.value.trim() || "user_abc";
+        const tier = dom.tierSelect.value;
+        await fireRequest(subjectKey, tier);
+      });
+
+      dom.burstButton.addEventListener("click", async () => {
+        await fireBurst();
+      });
+
+      void fetchMetrics();
+      setInterval(fetchMetrics, POLL_INTERVAL_MS);
+      setInterval(updateClock, 1000);
+    });
+  </script>
+</body>
+</html>
